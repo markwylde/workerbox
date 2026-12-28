@@ -3,26 +3,24 @@ name: Test
 on:
   pull_request:
   push:
-    branches:
-      - master
+    branches: [master]
+
+permissions:
+  contents: read
 
 jobs:
-  deploy:
+  test:
     runs-on: ubuntu-latest
-
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v2
-
-      - name: Use Node.js
-        uses: actions/setup-node@v1
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
-          node-version: 19
-
-      - name: Install and Build
-        run: |
-          npm install
-          npm run build
-
-      - name: Run tests
-        run: |
-          node test
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: git diff --exit-code -- lib/builtinWorker.html.js
+      - run: npm test
+      - run: npm ci && npm run build
+        working-directory: demo

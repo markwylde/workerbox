@@ -6,39 +6,30 @@ on:
   release:
     types: [created]
 
+permissions:
+  contents: read
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
-
     steps:
-      - uses: actions/checkout@v2
-
-      - name: Use Node.js
-        uses: actions/setup-node@v1
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
-          node-version: 20
-
-      - name: Install and Build
-        run: |
-          npm install
-          npm run build
-          cd demo
-          npm install
-          npm run build
-          rm -rf node_modules
-
-      - id: npmjsVersion
-        name: Extract version from package.json
-        run: |
-          echo "npmjsVersion=`awk '/version/{gsub(/("|",)/,"",$2);print $2};' package.json`" >> $GITHUB_OUTPUT
-
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - run: npm ci && npm run build
+        working-directory: demo
       - name: Sync production
-        run: |
-          ./node_modules/@markwylde/ftp-deploy/index.js .github/workflows/deployConfig.js
+        run: node .github/workflows/deploy.js
         env:
           TOP_FTP_HOSTNAME: ${{ secrets.top_ftp_server }}
           TOP_FTP_USERNAME: ${{ secrets.top_ftp_username }}
           TOP_FTP_PASSWORD: ${{ secrets.top_ftp_password }}
+          TOP_FTP_CA: ${{ secrets.top_ftp_ca }}
           SUB_FTP_HOSTNAME: ${{ secrets.sub_ftp_server }}
           SUB_FTP_USERNAME: ${{ secrets.sub_ftp_username }}
           SUB_FTP_PASSWORD: ${{ secrets.sub_ftp_password }}
+          SUB_FTP_CA: ${{ secrets.sub_ftp_ca }}

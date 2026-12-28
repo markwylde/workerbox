@@ -1,4 +1,5 @@
 import fs from 'fs';
+import info from '../../package.json' with { type: 'json' };
 import http2 from 'http2';
 import servatron from 'servatron/http2.js';
 
@@ -14,7 +15,23 @@ async function createServer (code) {
   });
 
   if (!code) {
-    server.on('stream', staticHandler);
+    server.on('stream', (stream, headers) => {
+      const path = headers[':path'];
+      if (path === '/empty') {
+        stream.respond({ 'content-type': 'text/html' });
+        return stream.end('<!doctype html><title>Empty</title>');
+      }
+      if (path === '/ping' || path === '/script.js') {
+        stream.respond({
+          'access-control-allow-origin': '*',
+          'content-type': 'application/javascript',
+          'cache-control': 'no-store'
+        });
+        return stream.end(path === '/ping' ? 'ok' : 'self.loaded = true');
+      }
+      if (path === '/v' + info.version + '/') headers[':path'] = '/';
+      staticHandler(stream, headers);
+    });
   }
 
   if (code) {
@@ -47,13 +64,13 @@ async function createServer (code) {
     });
   }
 
-  server.listen(null, '0.0.0.0');
+  server.listen(0, '127.0.0.1');
 
   return new Promise(resolve => {
     server.on('listening', () => {
       const close = () => server.close();
       resolve({
-        url: `https://0.0.0.0:${server.address().port}`,
+        url: `https://127.0.0.1:${server.address().port}`,
         close,
         server
       });

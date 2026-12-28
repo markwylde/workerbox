@@ -1,14 +1,15 @@
 {
   "name": "workerboxjs",
-  "version": "6.4.11",
+  "version": "7.0.0",
   "type": "module",
-  "description": "A secure sandbox to execute untrusted user JavaScript, in a web browser, without any risk to your own domain/site/page.",
+  "description": "Run JavaScript in an isolated browser worker with configurable network access and execution limits.",
   "main": "lib/index.js",
   "types": "lib/index.d.ts",
   "scripts": {
     "start": "node build.js --watch & servatron --http2 --port 8002 --directory server/dist",
     "build": "node build.js",
-    "test": "node test"
+    "test": "node test && npm run test:types",
+    "test:types": "tsc --noEmit --strict --module nodenext --target es2022 --skipLibCheck test/types.ts"
   },
   "files": [
     "lib"
@@ -37,13 +38,14 @@
     "superjson": "^2.2.6"
   },
   "devDependencies": {
-    "@markwylde/ftp-deploy": "^2.0.3",
+    "basic-ftp": "^6.2.8",
     "chokidar": "^5.0.0",
     "debounce": "^3.0.0",
     "esbuild": "^0.27.3",
     "just-tap": "^2.9.4",
     "minify": "^15.0.1",
     "puppeteer": "^24.37.5",
-    "servatron": "^2.9.0"
+    "servatron": "^2.9.0",
+    "typescript": "^5.9.3"
   }
 }

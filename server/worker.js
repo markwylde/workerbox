@@ -1,75 +1,43 @@
-import createCallbackStore from '../lib/createCallbackStore.js';
-import createSuperJSON from '../lib/createSuperJSON.js';
+import createEndpoint, { errorMessage } from '../lib/createEndpoint.js';
 
-async function scopedEval (context, expr) {
-  const evaluator = Function.apply(null, [
-    ...Object.keys(context),
-    `return (async function sandbox () {${expr} })()`
-  ]);
-  return evaluator.apply(null, [...Object.values(context)]);
+function scopedEval (code, scope) {
+  // Template strings often start with a blank line. Count the first source line as 1.
+  const source = code.replace(/^\r?\n/, '');
+  const evaluator = Function(...Object.keys(scope),
+    `return (async function sandbox () {\n${source}\n})()`);
+  return evaluator(...Object.values(scope));
 }
 
-const getStack = (error, slice) => {
-  const lines = error.stack.split('\n');
-  const stack = [
-    lines[0],
-    ...lines
-      .filter(line => line.includes('(eval at scopedEval'))
-      .map(line => {
-        const splitted = line.split('(eval at scopedEval (');
-        const [, mixedPosition] = line.split('<anonymous>');
-        const [, lineNumber, charNumber] = mixedPosition.slice(0, -1).split(':');
-        return `${splitted[0]}(<sandbox>:${lineNumber - 3}:${charNumber})`
-      })
-  ].slice(0, slice).join('\n');
-  return stack;
+function formatError (error) {
+  // Stack syntax is engine-specific. Always preserve a usable fallback.
+  try {
+    const [header, ...lines] = error.stack.split('\n');
+    const frames = [];
+    for (const line of lines) {
+      const match = line.match(/^(.*)\(eval at scopedEval .*<anonymous>:(\d+):(\d+)\)$/);
+      if (match && match[1].trim() !== 'at eval' && Number(match[2]) > 3) {
+        frames.push(`${match[1]}(<sandbox>:${Number(match[2]) - 3}:${match[3]})`);
+      }
+    }
+    if (frames.length) return [header, ...frames].join('\n');
+  } catch {}
+  return errorMessage(error);
 }
 
-self.addEventListener('message', async (event) => {
-  const port = event.ports[0];
-
-  const callbacks = createCallbackStore();
-  const run = (id, args) =>
-    new Promise(resolve => {
-      port.postMessage(['callback', { id, args, resolve: callbacks.add(resolve) }]);
-    });
-  const superjson = createSuperJSON(callbacks.add, run);
-
-  port.onmessage = async event => {
-    const [action, message] = event.data;
-    const { id, errorId, code, scope, args, resolve, reject } = message;
-
-    if (action === 'execute') {
-      const parsedScope = superjson.parse(scope);
-
-      try {
-        const result = await scopedEval(parsedScope, code);
-
-        port.postMessage(['return', { id, args: superjson.stringify([result]) }]);
-      } catch (error) {
-        try {
-          const stack = getStack(error, -1);
-          port.postMessage(['error', { id: errorId, args: superjson.stringify([stack || error.message]) }]);
-        } catch (error2) {
-          port.postMessage(['error', { id: errorId, args: superjson.stringify([error.message]) }]);
-        }
-      }
+self.addEventListener('message', ({ ports: [port], data }) => {
+  const endpoint = createEndpoint(port, data, {
+    execute: scopedEval,
+    formatError,
+    onFailure (error) {
+      endpoint.close(error);
+      self.postMessage({ type: 'failed', message: error.message });
     }
-
-    if (action === 'callback') {
-      const parsedArgs = superjson.parse(args);
-
-      const fn = callbacks.get(id);
-      if (!fn) {
-        return;
-      }
-      try {
-        const result = await fn(...parsedArgs);
-        port.postMessage(['return', { id: resolve, args: superjson.stringify([result]) }]);
-      } catch (error) {
-        const stack = getStack(error);
-        port.postMessage(['error', { id: reject, args: superjson.stringify([stack || error.message]) }]);
-      }
-    }
+  });
+  // A dedicated worker does not notify its owner when user code calls close().
+  const close = self.close.bind(self);
+  self.close = () => {
+    self.postMessage({ type: 'failed', message: 'Worker closed' });
+    close();
   };
-});
+  port.postMessage({ type: 'ready', version: 1 });
+}, { once: true });
