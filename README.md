@@ -133,12 +133,19 @@ Use the Node version in `.nvmrc` (24). From the repository root, run the followi
 
 ```sh
 npm ci
+npm run lint
 npm run build
 npm test
 ```
 
+ESLint checks relative import extensions before bundling. Both projects set [npm's minimum release age](https://docs.npmjs.com/cli/v11/using-npm/config/#min-release-age) to five days for dependency updates. Use an npm version that supports this setting and commit the resulting lockfiles.
+
 The build generates both `server/dist/index.html` and the checked-in `lib/builtinWorker.html.js`. Run a production build before committing changes to the worker. To use a system browser, set `PUPPETEER_EXECUTABLE_PATH` to the Chromium executable.
 
 For local development, run `npm start` in the root, then `npm ci` and `npm start` in `demo/` in a second terminal. The demo at https://localhost:8000 loads the worker from https://localhost:8002. Both use the development server's local test certificate.
+
+## Releasing
+
+Run `npm version patch` (or `minor` or `major`) in a clean worktree with the dependencies installed. The version hook rebuilds the worker using the new `package.json` version and stages the generated module and updated demo lockfile for npm's version commit. The hosted URL and deployment directory both use this version. CI checks the generated module for drift. The prepack hook also rebuilds it when packaging for publication.
 
 The release workflow uploads the versioned iframe first and then the demo HTML and bundle. Each FTPS connection verifies its server certificate. Private certificate authorities can be configured with PEM certificates in the optional `sub_ftp_ca` and `top_ftp_ca` repository secrets.

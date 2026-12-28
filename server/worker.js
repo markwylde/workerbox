@@ -20,7 +20,9 @@ function formatError (error) {
       }
     }
     if (frames.length) return [header, ...frames].join('\n');
-  } catch {}
+  } catch {
+    // Primitives and errors from other engines may have no usable stack.
+  }
   return errorMessage(error);
 }
 

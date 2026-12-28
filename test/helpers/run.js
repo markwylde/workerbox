@@ -19,7 +19,7 @@ export default async function run (code) {
     const results = await Promise.race([
       failure,
       page.goto(server.url).then(() =>
-        page.waitForFunction(() => window.workerBoxTestResults, { timeout: 45000 }))
+        page.waitForFunction(() => globalThis.workerBoxTestResults, { timeout: 45000 }))
     ]);
     return await results.jsonValue();
   } finally {

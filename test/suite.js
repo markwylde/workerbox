@@ -358,7 +358,7 @@ test('SuperJSON', async (t) => {
     ]
   }];
 
-  const superjson = createSuperJSON(f => f, f => {
+  const superjson = createSuperJSON(f => f, () => {
     t.fail('runCallback should not be called');
   });
 

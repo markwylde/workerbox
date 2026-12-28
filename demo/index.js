@@ -4,7 +4,7 @@ import { EditorView, basicSetup } from 'codemirror';
 import { javascript } from '@codemirror/lang-javascript';
 import { EditorState } from '@codemirror/state';
 
-const scopeEditor = new EditorView({
+new EditorView({
   doc: `
 const scope = {
   name: 'Mark',
@@ -37,6 +37,7 @@ const scope = {
   parent: document.querySelector('#scopePreview')
 });
 
+const codeInput = document.querySelector('#codeInput');
 const editor = new EditorView({
   extensions: [basicSetup, javascript()],
   doc: `
@@ -62,7 +63,7 @@ function add (a, b) {
 // And return the answer to be returned after execution
 return add(1, 2);
   `.slice(1),
-  parent: document.querySelector('#codeInput')
+  parent: codeInput
 });
 
 const codeOutput = document.querySelector('#codeOutput');

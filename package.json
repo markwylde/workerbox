@@ -9,7 +9,10 @@
     "start": "node build.js --watch & servatron --http2 --port 8002 --directory server/dist",
     "build": "node build.js",
     "test": "node test && npm run test:types",
-    "test:types": "tsc --noEmit --strict --module nodenext --target es2022 --skipLibCheck test/types.ts"
+    "test:types": "tsc --noEmit --strict --module nodenext --target es2022 --skipLibCheck test/types.ts",
+    "lint": "eslint . --max-warnings=0",
+    "version": "npm run build && npm --prefix demo install --package-lock-only --ignore-scripts --offline --no-audit --no-fund && git add -- lib/builtinWorker.html.js demo/package-lock.json",
+    "prepack": "npm run build"
   },
   "files": [
     "lib"
@@ -35,17 +38,25 @@
   },
   "homepage": "https://github.com/markwylde/workerbox#readme",
   "dependencies": {
-    "superjson": "^2.2.6"
+    "superjson": "^2.2.7"
   },
   "devDependencies": {
-    "basic-ftp": "^6.2.8",
-    "chokidar": "^5.0.0",
-    "debounce": "^3.0.0",
-    "esbuild": "^0.27.3",
+    "@eslint/js": "^10.0.1",
+    "basic-ftp": "^6.2.6",
+    "chokidar": "^6.0.1",
+    "debounce": "^4.0.0",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "eslint-plugin-n": "^18.6.0",
+    "globals": "^17.15.1",
     "just-tap": "^2.9.4",
-    "minify": "^15.0.1",
-    "puppeteer": "^24.37.5",
+    "puppeteer": "^26.3.0",
     "servatron": "^2.9.0",
-    "typescript": "^5.9.3"
+    "typescript": "^7.1.2"
+  },
+  "overrides": {
+    "servatron": {
+      "minimatch": "^11.0.22"
+    }
   }
 }
