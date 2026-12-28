@@ -34,12 +34,11 @@
   <p>
     Free and Open Source, on <a href="https://github.com/markwylde/workerbox">Github</a>
   </p>
-  <p>A secure sandbox for you to run end user JavaScript safely away from
-    your own application.
+  <p>Run JavaScript in a dedicated worker inside a sandboxed iframe.
   </p>
   <ul>
-    <li>Code is run in it's own subdomain of workerbox.net</li>
-    <li>Code is run in a WebWorker</li>
+    <li>The demo loads its iframe from a separate server</li>
+    <li>This demo blocks worker network connections and limits each run to five seconds</li>
   </ul>
 
   <h1>Demo</h1>
@@ -48,8 +47,7 @@
     and an action bar that you can add commands to.
   </p>
 
-  <p>It will be impossible for you to effect the DOM of this page, without
-    using the deliberately exposed methods on the scope.
+  <p>The worker can update this page through the functions provided in its scope.
   </p>
 
   <h2>Scope</h2>

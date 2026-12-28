@@ -1,15 +1,43 @@
-<a href="https://workerbox.net">info?</a>.
-
+<!doctype html>
+<meta charset="utf-8">
+<title>WorkerBox</title>
 <script>
-  function workerScript () {
-{{WORKERSCRIPT}}
+  function initialize (event) {
+    if (event.source !== parent || event.data?.type !== 'workerbox:init' || event.ports.length !== 1) return;
+    self.removeEventListener('message', initialize);
+
+    function fail (message) {
+      parent.postMessage({ type: 'workerbox:failed', message }, '*');
+    }
+
+    try {
+      // Blob workers inherit the creating document's policy at construction.
+      const { networkAccess, limits } = event.data;
+      if (networkAccess !== true) {
+        const sources = networkAccess.length ? networkAccess.join(' ') : "'none'";
+        const meta = document.createElement('meta');
+        meta.httpEquiv = 'Content-Security-Policy';
+        meta.content = "default-src 'none'; script-src 'unsafe-eval'; worker-src blob:; connect-src " + sources;
+        document.head.appendChild(meta);
+      }
+
+      const blob = new Blob([{{WORKERSCRIPT}}], { type: 'application/javascript' });
+      const url = URL.createObjectURL(blob);
+      const worker = new Worker(url);
+      URL.revokeObjectURL(url);
+      self.addEventListener('pagehide', () => worker.terminate(), { once: true });
+      worker.onerror = event => {
+        event.preventDefault();
+        fail(event.message || 'Worker error');
+      };
+      worker.onmessageerror = () => fail('Worker message error');
+      worker.onmessage = ({ data }) => {
+        if (data?.type === 'failed') fail(data.message);
+      };
+      worker.postMessage(limits, event.ports);
+    } catch (error) {
+      fail(error.message);
+    }
   }
-
-  self.addEventListener('message', async (event) => {
-    const code = workerScript.toString().split('\n').slice(1, -1).join('\n');
-    const blob = new Blob([code], {type: 'application/javascript'})
-    const worker = new Worker(URL.createObjectURL(blob))
-
-    worker.postMessage('OK', event.ports);
-  });
+  self.addEventListener('message', initialize);
 </script>

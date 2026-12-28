@@ -1,26 +1,12 @@
-import fs from 'fs';
 import esbuild from 'esbuild';
 
-async function bundle (file, define) {
-  const randomFileName = Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
-
-  const { errors, warnings } = await esbuild.build({
+export default async function bundle (file, define) {
+  const { warnings, outputFiles } = await esbuild.build({
     entryPoints: [file],
-    sourcemap: 'both',
-    outfile: `/tmp/${randomFileName}.min.js`,
+    write: false,
     bundle: true,
     define
   });
-  if (errors.length > 0 || warnings.length > 0) {
-    console.log({ errors, warnings });
-    throw new Error('code build has errors');
-  }
-
-  const bundledCode = await fs.promises.readFile(`/tmp/${randomFileName}.min.js`, 'utf8');
-
-  await fs.promises.rm(`/tmp/${randomFileName}.min.js`);
-
-  return bundledCode;
+  if (warnings.length) throw new Error('Test build has warnings');
+  return outputFiles[0].text;
 }
-
-export default bundle;

@@ -4,7 +4,7 @@ import { EditorView, basicSetup } from 'codemirror';
 import { javascript } from '@codemirror/lang-javascript';
 import { EditorState } from '@codemirror/state';
 
-const scopeEditor = new EditorView({
+new EditorView({
   doc: `
 const scope = {
   name: 'Mark',
@@ -12,10 +12,11 @@ const scope = {
   getFullName: (first, last) => \`\${first} \${last}\`,
 
   clearToolbar: () => {
-    toolbar.innerHTML = '';
+    toolbar.replaceChildren();
   },
 
   addToolbarButton: (title, onClick) => {
+    if (typeof onClick !== 'function') throw new TypeError('Expected a click handler');
     const element = document.createElement('button');
     element.textContent = title;
     element.addEventListener('click', () => {
@@ -36,6 +37,7 @@ const scope = {
   parent: document.querySelector('#scopePreview')
 });
 
+const codeInput = document.querySelector('#codeInput');
 const editor = new EditorView({
   extensions: [basicSetup, javascript()],
   doc: `
@@ -61,23 +63,30 @@ function add (a, b) {
 // And return the answer to be returned after execution
 return add(1, 2);
   `.slice(1),
-  parent: document.querySelector('#codeInput')
+  parent: codeInput
 });
 
 const codeOutput = document.querySelector('#codeOutput');
 
-const runPromise = process.env.NODE_ENV === 'development'
-  ? createWorkerBox('https://localhost:8002/', {
-    appendVersion: false
-  })
-  : createWorkerBox('https://sandbox.workerbox.net/');
+const development = process.env.NODE_ENV === 'development';
+const boxOptions = {
+  serverUrl: development ? 'https://localhost:8002/' : 'https://sandbox.workerbox.net/',
+  appendVersion: !development,
+  networkAccess: false,
+  timeout: 5000,
+  callbackTimeout: 5000
+};
 
 const toolbar = document.querySelector('#toolbar');
 const messages = document.querySelector('#messages');
 
-let timesCalled = 0;
+let instance;
+let revision = 0;
 async function execute () {
-  const { run } = await runPromise;
+  const current = ++revision;
+  instance?.destroy();
+  toolbar.replaceChildren();
+  let timesCalled = 0;
   const code = editor.state.doc.toString();
   const scope = {
     name: 'Mark',
@@ -85,15 +94,18 @@ async function execute () {
     getFullName: (first, last) => `${first} ${last}`,
 
     clearToolbar: () => {
-      toolbar.innerHTML = '';
+      toolbar.replaceChildren();
     },
 
     addToolbarButton: (title, onClick) => {
+      if (typeof onClick !== 'function') throw new TypeError('Expected a click handler');
       const element = document.createElement('button');
       element.textContent = title;
       element.addEventListener('click', () => {
         timesCalled = timesCalled + 1;
-        onClick(timesCalled);
+        onClick(timesCalled).catch(error => {
+          if (current === revision) codeOutput.textContent = String(error);
+        });
       });
       toolbar.appendChild(element);
     },
@@ -106,10 +118,13 @@ async function execute () {
   };
 
   try {
-    const result = await run(code, scope);
-    codeOutput.innerHTML = result;
+    const box = await createWorkerBox(boxOptions);
+    if (current !== revision) return box.destroy();
+    instance = box;
+    const result = await box.run(code, scope);
+    if (current === revision) codeOutput.textContent = String(result);
   } catch (error) {
-    codeOutput.innerHTML = error;
+    if (current === revision) codeOutput.textContent = String(error);
   }
 }
 execute();

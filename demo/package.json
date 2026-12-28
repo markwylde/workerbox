@@ -24,13 +24,18 @@
   "license": "MIT",
   "dependencies": {
     "@codemirror/lang-javascript": "^6.2.5",
-    "@codemirror/state": "^6.5.4",
+    "@codemirror/state": "^6.7.6",
     "codemirror": "^6.0.2",
-    "debounce": "^3.0.0",
+    "debounce": "^4.0.0",
     "workerboxjs": "file:../"
   },
   "devDependencies": {
-    "esbuild": "^0.27.3",
+    "esbuild": "^0.28.2",
     "servatron": "^2.9.0"
+  },
+  "overrides": {
+    "servatron": {
+      "minimatch": "^11.0.22"
+    }
   }
 }
